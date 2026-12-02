@@ -1,0 +1,6 @@
+{
+  "name": "PB School Routine",
+  "description": "Offline-first Android mobile application for school timetable generation, teacher & subject management, daily absent proxy substitution, and Teachers' WhatsApp Group routine updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

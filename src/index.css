@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Smooth hide scrollbars for horizontal date/class strips while preserving touch swipe */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes headerColorCycle {
+  0% {
+    background-color: #dc2626; /* Red */
+  }
+  16.6% {
+    background-color: #2563eb; /* Blue */
+  }
+  33.3% {
+    background-color: #eab308; /* Yellow */
+  }
+  50% {
+    background-color: #16a34a; /* Green */
+  }
+  66.6% {
+    background-color: #7c3aed; /* Purple */
+  }
+  83.3% {
+    background-color: #ec4899; /* Pink */
+  }
+  100% {
+    background-color: #dc2626; /* Red */
+  }
+}
+
+.pb-animated-header {
+  background-color: #dc2626;
+  animation: headerColorCycle 24s ease-in-out infinite;
+}
+
+@keyframes alponaSlowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pb-alpona-spin {
+  animation: alponaSlowSpin 52s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-animated-header,
+  .pb-alpona-spin {
+    animation: none;
+  }
+}
+
+@media screen {
+  .pb-alpana-shell main section,
+  .pb-alpana-shell main form > section {
+    background-color: rgba(255, 255, 255, 0.93);
+    backdrop-filter: blur(2px);
+  }
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+  }
+}
