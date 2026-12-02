@@ -33,6 +33,7 @@ jobs:
 
       - name: Install dependencies
         run: |
+          rm -f package-lock.json npm-shrinkwrap.json yarn.lock
           node -e '
             const fs = require("fs");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -41,6 +42,9 @@ jobs:
                 delete pkg[sec]["electron-to-chromium"];
               }
             }
+            pkg.overrides = Object.assign({}, pkg.overrides, {
+              "electron-to-chromium": "latest"
+            });
             fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
           '
           npm install --legacy-peer-deps
@@ -69,10 +73,22 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Fix Kotlin plugin, SDK versions, and duplicate stdlib in Gradle
+      - name: Fix Gradle wrapper, Kotlin plugin order, SDK versions, and stdlib
         run: |
           cat << 'EOF' > fix_gradle.py
           import os, re
+
+          wrapper_prop = "android/gradle/wrapper/gradle-wrapper.properties"
+          if os.path.exists(wrapper_prop):
+              with open(wrapper_prop, "r", encoding="utf-8") as f:
+                  w_content = f.read()
+              w_content = re.sub(
+                  r"distributionUrl=.*",
+                  r"distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-all.zip",
+                  w_content
+              )
+              with open(wrapper_prop, "w", encoding="utf-8") as f:
+                  f.write(w_content)
 
           vars_gradle = "android/variables.gradle"
           if os.path.exists(vars_gradle):
@@ -88,24 +104,30 @@ jobs:
           with open(root_gradle, "r", encoding="utf-8") as f:
               content = f.read()
 
-          buildscript_block = """buildscript {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-              dependencies {
-                  classpath 'com.android.tools.build:gradle:8.7.2'
-                  classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'
-              }
-          }
+          kotlin_plugin_line = "        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"
+          if "kotlin-gradle-plugin" not in content:
+              new_content, count = re.subn(
+                  r"(buildscript\s*\{[\s\S]*?dependencies\s*\{)",
+                  lambda m: m.group(1) + "\n" + kotlin_plugin_line,
+                  content,
+                  count=1
+              )
+              if count == 0:
+                  new_content = (
+                      "buildscript {\n"
+                      "    repositories {\n"
+                      "        google()\n"
+                      "        mavenCentral()\n"
+                      "    }\n"
+                      "    dependencies {\n"
+                      + kotlin_plugin_line + "\n"
+                      "    }\n"
+                      "}\n\n"
+                      + content
+                  )
+              content = new_content
 
-          allprojects {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-
+          subprojects_block = """
           subprojects { sub ->
               sub.plugins.withId('com.android.library') {
                   if (!sub.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
@@ -113,10 +135,10 @@ jobs:
                   }
               }
           }
-
           """
+          if "sub.plugins.withId('com.android.library')" not in content:
+              content = content + "\n" + subprojects_block
 
-          content = buildscript_block + content
           with open(root_gradle, "w", encoding="utf-8") as f:
               f.write(content)
 
@@ -124,11 +146,18 @@ jobs:
           with open(app_gradle, "r", encoding="utf-8") as f:
               app_content = f.read()
 
-          if "org.jetbrains.kotlin.android" not in app_content:
-              app_content = "apply plugin: 'org.jetbrains.kotlin.android'\n\n" + app_content
-
           app_content = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 24", app_content)
           app_content = re.sub(r"minSdk\s+\d+", "minSdk 24", app_content)
+
+          if "org.jetbrains.kotlin.android" not in app_content:
+              if "apply plugin: 'com.android.application'" in app_content:
+                  app_content = app_content.replace(
+                      "apply plugin: 'com.android.application'",
+                      "apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'",
+                      1
+                  )
+              else:
+                  app_content = app_content + "\napply plugin: 'org.jetbrains.kotlin.android'\n"
 
           app_content += """
           android {
