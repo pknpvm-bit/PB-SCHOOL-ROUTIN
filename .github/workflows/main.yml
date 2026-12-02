@@ -58,8 +58,21 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Fix duplicate Kotlin stdlib classes
+      - name: Fix Kotlin plugin and duplicate stdlib in Gradle
         run: |
+          python3 -c '
+          p = "android/build.gradle"
+          with open(p, "r") as f:
+              content = f.read()
+          if "kotlin-gradle-plugin" not in content:
+              content = content.replace(
+                  "dependencies {",
+                  "dependencies {\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.22\"",
+                  1
+              )
+          with open(p, "w") as f:
+              f.write(content)
+          '
           cat << 'EOF' >> android/app/build.gradle
 
           configurations.all {
