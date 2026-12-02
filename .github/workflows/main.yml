@@ -32,7 +32,18 @@ jobs:
           packages: 'cmdline-tools;latest'
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const sec of ["dependencies", "devDependencies", "optionalDependencies"]) {
+              if (pkg[sec] && pkg[sec]["electron-to-chromium"]) {
+                delete pkg[sec]["electron-to-chromium"];
+              }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+          npm install --legacy-peer-deps
 
       - name: Build web/mobile bundle
         run: npm run build
