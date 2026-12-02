@@ -58,7 +58,7 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Fix Kotlin plugin, minSdkVersion 24, and duplicate stdlib in Gradle
+      - name: Fix Kotlin plugin, SDK versions, and duplicate stdlib in Gradle
         run: |
           cat << 'EOF' > fix_gradle.py
           import os, re
@@ -68,6 +68,8 @@ jobs:
               with open(vars_gradle, "r", encoding="utf-8") as f:
                   v_content = f.read()
               v_content = re.sub(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 24", v_content)
+              v_content = re.sub(r"compileSdkVersion\s*=\s*\d+", "compileSdkVersion = 35", v_content)
+              v_content = re.sub(r"targetSdkVersion\s*=\s*\d+", "targetSdkVersion = 35", v_content)
               with open(vars_gradle, "w", encoding="utf-8") as f:
                   f.write(v_content)
 
@@ -119,8 +121,10 @@ jobs:
 
           app_content += """
           android {
+              compileSdk 35
               defaultConfig {
                   minSdkVersion 24
+                  targetSdkVersion 35
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_21
@@ -149,7 +153,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-configuration-cache
+          set -o pipefail
+          ./gradlew assembleDebug --no-configuration-cache 2>&1 | tee build.log || {
+            echo "=== KOTLIN / GRADLE ERRORS ==="
+            grep -n "e: " build.log || true
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
