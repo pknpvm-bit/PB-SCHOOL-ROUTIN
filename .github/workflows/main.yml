@@ -61,28 +61,56 @@ jobs:
       - name: Fix Kotlin plugin and duplicate stdlib in Gradle
         run: |
           python3 -c '
-          p = "android/build.gradle"
-          with open(p, "r") as f:
+          import re
+
+          root_gradle = "android/build.gradle"
+          with open(root_gradle, "r") as f:
               content = f.read()
-          if "kotlin-gradle-plugin" not in content:
-              content = content.replace(
-                  "dependencies {",
-                  "dependencies {\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.22\"",
-                  1
+
+          if "org.jetbrains.kotlin:kotlin-gradle-plugin" not in content:
+              new_content, count = re.subn(
+                  r"(buildscript\s*\{[\s\S]*?dependencies\s*\{)",
+                  r"\1\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24\"",
+                  content,
+                  count=1
               )
-          with open(p, "w") as f:
+              if count == 0:
+                  new_content = "buildscript {\n    repositories {\n        google()\n        mavenCentral()\n    }\n    dependencies {\n        classpath \"org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24\"\n    }\n}\n\n" + content
+              content = new_content
+
+          with open(root_gradle, "w") as f:
               f.write(content)
-          '
-          cat << 'EOF' >> android/app/build.gradle
+
+          app_gradle = "android/app/build.gradle"
+          with open(app_gradle, "r") as f:
+              app_content = f.read()
+
+          if "org.jetbrains.kotlin.android" not in app_content:
+              app_content = "apply plugin: \"org.jetbrains.kotlin.android\"\n\n" + app_content
+
+          app_content += """
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_21
+                  targetCompatibility JavaVersion.VERSION_21
+              }
+              kotlinOptions {
+                  jvmTarget = "21"
+              }
+          }
 
           configurations.all {
               resolutionStrategy {
-                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
-                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
-                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+                  force "org.jetbrains.kotlin:kotlin-stdlib:1.9.24"
+                  force "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.24"
+                  force "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.24"
               }
           }
-          EOF
+          """
+
+          with open(app_gradle, "w") as f:
+              f.write(app_content)
+          '
 
       - name: Build debug APK
         working-directory: android
