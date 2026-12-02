@@ -71,15 +71,31 @@ jobs:
                   mavenCentral()
               }
               dependencies {
+                  classpath 'com.android.tools.build:gradle:8.7.2'
                   classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'
+              }
+          }
+
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          subprojects { sub ->
+              sub.afterEvaluate { project ->
+                  if (project.plugins.hasPlugin('com.android.library') || project.plugins.hasPlugin('com.android.application')) {
+                      if (!project.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
+                          project.plugins.apply('org.jetbrains.kotlin.android')
+                      }
+                  }
               }
           }
 
           """
 
-          if "org.jetbrains.kotlin:kotlin-gradle-plugin" not in content:
-              content = buildscript_block + content
-
+          content = buildscript_block + content
           with open(root_gradle, "w", encoding="utf-8") as f:
               f.write(content)
 
@@ -114,13 +130,12 @@ jobs:
               f.write(app_content)
           EOF
           python3 fix_gradle.py
-          head -n 20 android/build.gradle
 
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-configuration-cache
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
