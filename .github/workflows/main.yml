@@ -84,11 +84,9 @@ jobs:
           }
 
           subprojects { sub ->
-              sub.afterEvaluate { project ->
-                  if (project.plugins.hasPlugin('com.android.library') || project.plugins.hasPlugin('com.android.application')) {
-                      if (!project.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
-                          project.plugins.apply('org.jetbrains.kotlin.android')
-                      }
+              sub.plugins.withId('com.android.library') {
+                  if (!sub.plugins.hasPlugin('org.jetbrains.kotlin.android')) {
+                      sub.plugins.apply('org.jetbrains.kotlin.android')
                   }
               }
           }
