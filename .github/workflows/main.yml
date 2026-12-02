@@ -61,34 +61,24 @@ jobs:
       - name: Fix Kotlin plugin and duplicate stdlib in Gradle
         run: |
           cat << 'EOF' > fix_gradle.py
-          import re
-
-          kotlin_dep = "        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'"
           root_gradle = "android/build.gradle"
           with open(root_gradle, "r", encoding="utf-8") as f:
               content = f.read()
 
-          if "kotlin-gradle-plugin" not in content:
-              new_content, count = re.subn(
-                  r"(buildscript\s*\{[\s\S]*?dependencies\s*\{)",
-                  lambda m: m.group(1) + "\n" + kotlin_dep,
-                  content,
-                  count=1
-              )
-              if count == 0:
-                  new_content = (
-                      "buildscript {\n"
-                      "    repositories {\n"
-                      "        google()\n"
-                      "        mavenCentral()\n"
-                      "    }\n"
-                      "    dependencies {\n"
-                      + kotlin_dep + "\n"
-                      "    }\n"
-                      "}\n\n"
-                      + content
-                  )
-              content = new_content
+          buildscript_block = """buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'
+              }
+          }
+
+          """
+
+          if "org.jetbrains.kotlin:kotlin-gradle-plugin" not in content:
+              content = buildscript_block + content
 
           with open(root_gradle, "w", encoding="utf-8") as f:
               f.write(content)
@@ -124,6 +114,7 @@ jobs:
               f.write(app_content)
           EOF
           python3 fix_gradle.py
+          head -n 20 android/build.gradle
 
       - name: Build debug APK
         working-directory: android
