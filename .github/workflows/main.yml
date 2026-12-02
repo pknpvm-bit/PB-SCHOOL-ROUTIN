@@ -58,9 +58,19 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
-      - name: Fix Kotlin plugin and duplicate stdlib in Gradle
+      - name: Fix Kotlin plugin, minSdkVersion 24, and duplicate stdlib in Gradle
         run: |
           cat << 'EOF' > fix_gradle.py
+          import os, re
+
+          vars_gradle = "android/variables.gradle"
+          if os.path.exists(vars_gradle):
+              with open(vars_gradle, "r", encoding="utf-8") as f:
+                  v_content = f.read()
+              v_content = re.sub(r"minSdkVersion\s*=\s*\d+", "minSdkVersion = 24", v_content)
+              with open(vars_gradle, "w", encoding="utf-8") as f:
+                  f.write(v_content)
+
           root_gradle = "android/build.gradle"
           with open(root_gradle, "r", encoding="utf-8") as f:
               content = f.read()
@@ -104,8 +114,14 @@ jobs:
           if "org.jetbrains.kotlin.android" not in app_content:
               app_content = "apply plugin: 'org.jetbrains.kotlin.android'\n\n" + app_content
 
+          app_content = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 24", app_content)
+          app_content = re.sub(r"minSdk\s+\d+", "minSdk 24", app_content)
+
           app_content += """
           android {
+              defaultConfig {
+                  minSdkVersion 24
+              }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_21
                   targetCompatibility JavaVersion.VERSION_21
